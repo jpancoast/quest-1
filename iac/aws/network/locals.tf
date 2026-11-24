@@ -19,9 +19,3 @@ locals {
     ]
   ])
 }
-
-
-#    {
-#      name     = "foo"
-#      new_bits = 8
-#    },
