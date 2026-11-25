@@ -252,9 +252,13 @@ jobs:
           version: v0.72.0
 
       # GITHUB_TOKEN has no permission scope for variables, so mint a
-      # short-lived GitHub App installation token limited to this repository
-      # and to Variables: read and write. Done BEFORE the push so a bad Client ID
-      # or key fails the job while nothing has been published yet.
+      # short-lived GitHub App installation token limited to this repository.
+      # The action has no input for the Variables permission, so no
+      # permission-* inputs are set and the token carries whatever the App
+      # installation was granted. Keep that to Variables: read and write
+      # (plus the automatic Metadata: read) on the App itself.
+      # Done BEFORE the push so a bad Client ID or key fails the job while
+      # nothing has been published yet.
       - name: Generate GH App token (for repository variable)
         id: app-token
         if: ${{ inputs.set-repo-variable }}
@@ -264,7 +268,6 @@ jobs:
           private-key: ${{ secrets.GH_ACTIONS_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ steps.repo-var.outputs.repo_name }}
-          permission-variables: write
 
       # Only reached when the scan step succeeded. Layers come from the cache
       # populated by the local build above, so this is mostly a push.
