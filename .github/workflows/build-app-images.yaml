@@ -27,4 +27,5 @@ jobs:
       dockerfile-root: app
       dockerfile-name: Dockerfile
       build-context: app
+      set-repo-variable: true
     secrets: inherit

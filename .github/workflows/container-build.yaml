@@ -9,6 +9,13 @@ name: shared-container-build
 
 on:
   workflow_call:
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: true
+        description: "Docker Hub access token (Read & Write). Used to push the image and to pull from dhi.io. The username is read from the DOCKERHUB_USERNAME repository variable."
+      GH_ACTIONS_APP_PRIVATE_KEY:
+        required: false
+        description: "Private key (.pem contents) of the GitHub App. Only needed when set-repo-variable is true. The App ID is read from the GH_ACTIONS_APP_ID repository variable."
     inputs:
       service-name:
         required: true
@@ -28,6 +35,11 @@ on:
         type: string
         default: "."
         description: "Docker build context directory (relative to repo root). Independent of dockerfile-root, so a Dockerfile in a subdirectory can still build from the repo root."
+      set-repo-variable:
+        required: false
+        type: boolean
+        default: false
+        description: "Save image metadata (JSON) to a repository variable after a successful push. Variable name is derived from service-name (uppercased, every character other than A-Z, 0-9 and '_' replaced with '_', and prefixed with '_' if it would start with a digit). Names starting with GITHUB_ are rejected. Requires a GitHub App (GH_ACTIONS_APP_ID variable + GH_ACTIONS_APP_PRIVATE_KEY secret) with Variables: read and write, because GITHUB_TOKEN cannot write variables."
       trivy-exit-code:
         required: false
         type: string
@@ -46,6 +58,12 @@ jobs:
   build-image-and-push-to-dockerhub:
     runs-on: ubuntu-latest
 
+    # One run per service at a time, so two overlapping pushes cannot race on
+    # the image tag or on the repository variable. Runs queue rather than cancel.
+    concurrency:
+      group: container-build-${{ github.repository }}-${{ inputs.service-name }}
+      cancel-in-progress: false
+
     outputs:
       date: ${{ steps.build-meta.outputs.date }}
       sha: ${{ steps.build-meta.outputs.sha }}
@@ -60,6 +78,53 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Fail fast: everything the repository-variable step needs is checked here,
+      # before anything is built or pushed, so a missing App or a bad variable
+      # name cannot fail the job after the image is already published.
+      - name: Validate repository-variable prerequisites
+        id: repo-var
+        env:
+          SET_REPO_VARIABLE: ${{ inputs.set-repo-variable }}
+          SERVICE_NAME: ${{ inputs.service-name }}
+          APP_ID: ${{ vars.GH_ACTIONS_APP_ID }}
+          PRIVATE_KEY: ${{ secrets.GH_ACTIONS_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          # Derived from GITHUB_REPOSITORY, which is set for every event type
+          # (unlike github.event.repository).
+          echo "repo_name=${GITHUB_REPOSITORY#*/}" >> "$GITHUB_OUTPUT"
+
+          if [ "${SET_REPO_VARIABLE}" != "true" ]; then
+            exit 0
+          fi
+
+          if [ -z "${APP_ID}" ]; then
+            echo "::error::set-repo-variable is true but the GH_ACTIONS_APP_ID repository variable is not set." >&2
+            exit 1
+          fi
+          if [ -z "${PRIVATE_KEY}" ]; then
+            echo "::error::set-repo-variable is true but the GH_ACTIONS_APP_PRIVATE_KEY secret is not set." >&2
+            exit 1
+          fi
+
+          # GitHub variable names: alphanumerics and '_' only, must not start
+          # with a digit, must not start with GITHUB_.
+          NAME="$(printf '%s' "${SERVICE_NAME}" | tr '[:lower:]' '[:upper:]' | sed 's/[^A-Z0-9_]/_/g')"
+          case "${NAME}" in
+            [0-9]*) NAME="_${NAME}" ;;
+          esac
+          case "${NAME}" in
+            GITHUB_*)
+              echo "::error::The variable name derived from service-name ('${NAME}') starts with the reserved prefix GITHUB_. Rename the service." >&2
+              exit 1
+              ;;
+          esac
+          if [ -z "${NAME}" ]; then
+            echo "::error::Could not derive a valid variable name from service-name." >&2
+            exit 1
+          fi
+          echo "variable_name=${NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Set build metadata
         id: build-meta
@@ -186,6 +251,21 @@ jobs:
           ignore-unfixed: false
           version: v0.72.0
 
+      # GITHUB_TOKEN has no permission scope for variables, so mint a
+      # short-lived GitHub App installation token limited to this repository
+      # and to Variables: read and write. Done BEFORE the push so a bad App ID
+      # or key fails the job while nothing has been published yet.
+      - name: Generate GH App token (for repository variable)
+        id: app-token
+        if: ${{ inputs.set-repo-variable }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.GH_ACTIONS_APP_ID }}
+          private-key: ${{ secrets.GH_ACTIONS_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ steps.repo-var.outputs.repo_name }}
+          permission-variables: write
+
       # Only reached when the scan step succeeded. Layers come from the cache
       # populated by the local build above, so this is mostly a push.
       - name: Push Docker image
@@ -210,6 +290,51 @@ jobs:
           provenance: mode=max
           sbom: generator=docker/buildkit-syft-scanner:latest@sha256:79e7b013cbec16bbb436f312819a49a4a57752b2270c1a9332ae1a10fcc82a68
           platforms: linux/amd64
+
+      - name: Set repository variable
+        if: ${{ inputs.set-repo-variable }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          # Read-only token (contents: read) for the staleness check below; the
+          # App token only has Variables permission.
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VARIABLE_NAME: ${{ steps.repo-var.outputs.variable_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          IMAGE_TAG: ${{ steps.build-meta.outputs.tag }}
+          IMAGE_DIGEST: ${{ steps.push-image.outputs.digest }}
+          BUILD_DATE: ${{ steps.build-meta.outputs.build_date }}
+          BASE_IMAGE: ${{ steps.build-meta.outputs.base_image }}
+          REPO_URL: ${{ steps.build-meta.outputs.repo_url }}
+          WORKFLOW: ${{ steps.build-meta.outputs.workflow_path }}
+          DOCKERFILE: ${{ steps.build-meta.outputs.dockerfile }}
+          RUN_URL: ${{ steps.build-meta.outputs.run_url }}
+        run: |
+          set -euo pipefail
+
+          # Skip the write if a newer commit has landed on this ref since this
+          # run started (e.g. a re-run of an old run), so the variable never
+          # moves backwards. If the ref cannot be resolved (tags, odd events)
+          # the write goes ahead.
+          HEAD_SHA="$(GH_TOKEN="${READ_TOKEN}" gh api "repos/${REPO}/git/ref/${GITHUB_REF#refs/}" --jq '.object.sha' 2>/dev/null || true)"
+          if [ -n "${HEAD_SHA}" ] && [ "${HEAD_SHA}" != "${COMMIT_SHA}" ]; then
+            echo "::warning::${GITHUB_REF} has moved on to ${HEAD_SHA}; not updating variable ${VARIABLE_NAME} with the older commit ${COMMIT_SHA}."
+            exit 0
+          fi
+
+          JSON_VALUE=$(jq -n \
+            --arg image_tag "${IMAGE_TAG}" \
+            --arg image_digest "${IMAGE_DIGEST}" \
+            --arg commit_sha "${COMMIT_SHA}" \
+            --arg build_date "${BUILD_DATE}" \
+            --arg base_image "${BASE_IMAGE}" \
+            --arg repo_url "${REPO_URL}" \
+            --arg workflow "${WORKFLOW}" \
+            --arg dockerfile "${DOCKERFILE}" \
+            --arg run_url "${RUN_URL}" \
+            '{IMAGE_TAG: $image_tag, IMAGE_DIGEST: $image_digest, COMMIT_SHA: $commit_sha, BUILD_DATE: $build_date, BASE_IMAGE: $base_image, REPO_URL: $repo_url, WORKFLOW: $workflow, DOCKERFILE: $dockerfile, RUN_URL: $run_url}')
+
+          gh variable set "${VARIABLE_NAME}" --repo "${REPO}" --body "${JSON_VALUE}"
 
       # always(): still publish the report when the Trivy gate fails the job,
       # which is exactly when the findings matter most.
