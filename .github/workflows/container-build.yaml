@@ -244,7 +244,7 @@ jobs:
           echo "$bin_dir" >> "$GITHUB_PATH"
           "${bin_dir}/trivy" --version
 
-      - name: Run Trivy vulnerability scan
+      - name: Run Trivy vulnerability and secret scan
         id: trivy-scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -252,6 +252,11 @@ jobs:
           image-ref: ${{ steps.build-meta.outputs.tag }}
           format: "table"
           output: "trivy-results.txt"
+          # Scan for known vulnerabilities AND for secrets baked into the image
+          # (API keys, tokens, private keys). trivy-action enables both by
+          # default; they are listed here so the behaviour is explicit. Secret
+          # findings are subject to the same severity filter and exit code.
+          scanners: "vuln,secret"
           severity: "CRITICAL,HIGH"
           exit-code: ${{ inputs.trivy-exit-code }}
           ignore-unfixed: false
@@ -363,14 +368,14 @@ jobs:
             echo ""
             echo "> **Image:** \`${IMAGE}\`"
             echo ""
-            echo "### Trivy Scan (CRITICAL & HIGH)"
+            echo "### Trivy Scan (vulnerabilities & secrets, CRITICAL & HIGH)"
             echo ""
             if [ -f trivy-results.txt ] && [ -s trivy-results.txt ]; then
               echo '```'
               cat trivy-results.txt
               echo '```'
             elif [ "$TRIVY_OUTCOME" = "success" ]; then
-              echo "_No CRITICAL or HIGH vulnerabilities found._"
+              echo "_No CRITICAL or HIGH vulnerabilities or secrets found._"
             else
               echo "_Scan did not complete (outcome: ${TRIVY_OUTCOME:-unknown}); no results to show._"
             fi

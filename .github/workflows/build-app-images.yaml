@@ -28,4 +28,6 @@ jobs:
       dockerfile-name: Dockerfile
       build-context: app
       set-repo-variable: true
+      # Fail the build (before the push) on CRITICAL/HIGH vulnerabilities or secrets.
+      trivy-exit-code: "1"
     secrets: inherit
