@@ -15,7 +15,7 @@ on:
         description: "Docker Hub access token (Read & Write). Used to push the image and to pull from dhi.io. The username is read from the DOCKERHUB_USERNAME repository variable."
       GH_ACTIONS_APP_PRIVATE_KEY:
         required: false
-        description: "Private key (.pem contents) of the GitHub App. Only needed when set-repo-variable is true. The App ID is read from the GH_ACTIONS_APP_ID repository variable."
+        description: "Private key (.pem contents) of the GitHub App. Only needed when set-repo-variable is true. The App Client ID is read from the GH_ACTIONS_CLIENT_ID repository variable."
     inputs:
       service-name:
         required: true
@@ -39,7 +39,7 @@ on:
         required: false
         type: boolean
         default: false
-        description: "Save image metadata (JSON) to a repository variable after a successful push. Variable name is derived from service-name (uppercased, every character other than A-Z, 0-9 and '_' replaced with '_', and prefixed with '_' if it would start with a digit). Names starting with GITHUB_ are rejected. Requires a GitHub App (GH_ACTIONS_APP_ID variable + GH_ACTIONS_APP_PRIVATE_KEY secret) with Variables: read and write, because GITHUB_TOKEN cannot write variables."
+        description: "Save image metadata (JSON) to a repository variable after a successful push. Variable name is derived from service-name (uppercased, every character other than A-Z, 0-9 and '_' replaced with '_', and prefixed with '_' if it would start with a digit). Names starting with GITHUB_ are rejected. Requires a GitHub App (GH_ACTIONS_CLIENT_ID variable + GH_ACTIONS_APP_PRIVATE_KEY secret) with Variables: read and write, because GITHUB_TOKEN cannot write variables."
       trivy-exit-code:
         required: false
         type: string
@@ -87,7 +87,7 @@ jobs:
         env:
           SET_REPO_VARIABLE: ${{ inputs.set-repo-variable }}
           SERVICE_NAME: ${{ inputs.service-name }}
-          APP_ID: ${{ vars.GH_ACTIONS_APP_ID }}
+          CLIENT_ID: ${{ vars.GH_ACTIONS_CLIENT_ID }}
           PRIVATE_KEY: ${{ secrets.GH_ACTIONS_APP_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -99,8 +99,8 @@ jobs:
             exit 0
           fi
 
-          if [ -z "${APP_ID}" ]; then
-            echo "::error::set-repo-variable is true but the GH_ACTIONS_APP_ID repository variable is not set." >&2
+          if [ -z "${CLIENT_ID}" ]; then
+            echo "::error::set-repo-variable is true but the GH_ACTIONS_CLIENT_ID repository variable (the GitHub App Client ID, starts with Iv) is not set." >&2
             exit 1
           fi
           if [ -z "${PRIVATE_KEY}" ]; then
@@ -253,14 +253,14 @@ jobs:
 
       # GITHUB_TOKEN has no permission scope for variables, so mint a
       # short-lived GitHub App installation token limited to this repository
-      # and to Variables: read and write. Done BEFORE the push so a bad App ID
+      # and to Variables: read and write. Done BEFORE the push so a bad Client ID
       # or key fails the job while nothing has been published yet.
       - name: Generate GH App token (for repository variable)
         id: app-token
         if: ${{ inputs.set-repo-variable }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.GH_ACTIONS_APP_ID }}
+          client-id: ${{ vars.GH_ACTIONS_CLIENT_ID }}
           private-key: ${{ secrets.GH_ACTIONS_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ steps.repo-var.outputs.repo_name }}
