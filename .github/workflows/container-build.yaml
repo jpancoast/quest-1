@@ -193,8 +193,14 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # setup-buildx-action enables the insecure security.insecure and
+      # network.host entitlements by default. This build uses neither. An empty
+      # buildkitd-flags value falls back to those defaults, so a harmless
+      # explicit flag (the OCI worker GC default) is passed instead.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          buildkitd-flags: --oci-worker-gc=true
 
       # Build into the local Docker daemon first and scan BEFORE anything is
       # pushed, so trivy-exit-code: 1 actually keeps a vulnerable image out of
@@ -219,12 +225,12 @@ jobs:
       - name: Install Trivy (pinned)
         shell: bash
         env:
-          TRIVY_VERSION: "0.72.0"
+          TRIVY_VERSION: "0.76.2"
         run: |
           set -euo pipefail
           case "$(uname -m)" in
-            x86_64) arch=64bit; sha256=bbb64b9695866ce4a7a8f5c9592002c5961cab378577fa3f8a040df362b9b2ea ;;
-            aarch64|arm64) arch=ARM64; sha256=2ca2c023109c2db6b2b77366b6717291452d4531167377d95c79547f0c8e3467 ;;
+            x86_64) arch=64bit; sha256=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf ;;
+            aarch64|arm64) arch=ARM64; sha256=ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3 ;;
             *) echo "::error::Unsupported runner architecture: $(uname -m)"; exit 1 ;;
           esac
           tarball="trivy_${TRIVY_VERSION}_Linux-${arch}.tar.gz"
@@ -249,7 +255,7 @@ jobs:
           severity: "CRITICAL,HIGH"
           exit-code: ${{ inputs.trivy-exit-code }}
           ignore-unfixed: false
-          version: v0.72.0
+          version: v0.76.2
 
       # GITHUB_TOKEN has no permission scope for variables, so mint a
       # short-lived GitHub App installation token limited to this repository.
