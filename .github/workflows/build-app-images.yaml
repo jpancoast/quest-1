@@ -1,5 +1,5 @@
 # Calls the reusable container-build.yaml when app/Dockerfile is added or
-# changed by a push to master.
+# changed by a push to main.
 #
 # container-build.yaml itself only declares `on: workflow_call`, so GitHub never
 # runs it on its own for a push, PR or schedule. It only runs when a workflow
@@ -9,7 +9,7 @@ name: build-app-images
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - "app/Dockerfile"
 
@@ -23,7 +23,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/container-build.yaml
     with:
-      service-name: app
+      service-name: rearc-quest
       dockerfile-root: app
       dockerfile-name: Dockerfile
       build-context: app
