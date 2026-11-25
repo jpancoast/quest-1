@@ -5,7 +5,7 @@
 ###############################
 #Github shared Actions to build and push container images to Docker Hub
 ###############################
-name: K1-github-action-workflows-shared-container-build
+name: shared-container-build
 
 on:
   workflow_call:
