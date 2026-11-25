@@ -40,6 +40,11 @@ on:
         type: boolean
         default: false
         description: "Save image metadata (JSON) to a repository variable after a successful push. Variable name is derived from service-name (uppercased, every character other than A-Z, 0-9 and '_' replaced with '_', and prefixed with '_' if it would start with a digit). Names starting with GITHUB_ are rejected. Requires a GitHub App (GH_ACTIONS_CLIENT_ID variable + GH_ACTIONS_APP_PRIVATE_KEY secret) with Variables: read and write, because GITHUB_TOKEN cannot write variables."
+      set-immutable-tags:
+        required: false
+        type: boolean
+        default: true
+        description: "After the push, make full-commit-SHA tags immutable on the Docker Hub repository via the Docker Hub API (idempotent, runs every build). Requires DOCKERHUB_TOKEN to belong to a user with admin rights on the repository. Set false if your Docker Hub plan or token cannot manage immutable tags."
       trivy-exit-code:
         required: false
         type: string
@@ -305,6 +310,56 @@ jobs:
           sbom: generator=docker/buildkit-syft-scanner:latest@sha256:79e7b013cbec16bbb436f312819a49a4a57752b2270c1a9332ae1a10fcc82a68
           platforms: linux/amd64
 
+      # Repository-level Docker Hub setting, applied through the Docker Hub API.
+      # Runs AFTER the push because Docker Hub creates the repository on first
+      # push, so on a brand-new repo there is nothing to PATCH before then.
+      # Only tags matching the rule (a full 40-char commit SHA) become
+      # immutable; this workflow pushes no other tag. Re-running a build for a
+      # commit whose tag already exists will therefore fail at the push step.
+      - name: Make image tags immutable (Docker Hub)
+        id: immutable-tags
+        if: ${{ inputs.set-immutable-tags }}
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || vars.DOCKERHUB_USERNAME }}
+          REPOSITORY: ${{ inputs.service-name }}
+        run: |
+          set -euo pipefail
+          HUB="https://hub.docker.com"
+          RESP_FILE="${RUNNER_TEMP}/immutable-tags-response.json"
+
+          # Exchange username + access token for a short-lived bearer token.
+          AUTH_JSON="$(jq -n --arg i "${DOCKERHUB_USERNAME}" --arg s "${DOCKERHUB_TOKEN}" '{identifier: $i, secret: $s}' \
+            | curl -sS --fail-with-body --retry 3 -X POST "${HUB}/v2/auth/token" \
+                -H 'Content-Type: application/json' -H 'Accept: application/json' --data @-)"
+          ACCESS_TOKEN="$(jq -r '.access_token // empty' <<<"${AUTH_JSON}")"
+          if [ -z "${ACCESS_TOKEN}" ]; then
+            echo "::error::Docker Hub did not return an access token for ${DOCKERHUB_USERNAME}." >&2
+            exit 1
+          fi
+          echo "::add-mask::${ACCESS_TOKEN}"
+
+          BODY="$(jq -n --arg rule '^[0-9a-f]{40}$' '{immutable_tags: true, immutable_tags_rules: [$rule]}')"
+          HTTP_CODE="$(curl -sS --retry 3 -o "${RESP_FILE}" -w '%{http_code}' -X PATCH \
+            "${HUB}/v2/namespaces/${NAMESPACE}/repositories/${REPOSITORY}/immutabletags" \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            --data "${BODY}")"
+
+          if [ "${HTTP_CODE}" != "200" ]; then
+            MSG="$(jq -r '.message // empty' "${RESP_FILE}" 2>/dev/null || true)"
+            echo "::error::Docker Hub returned HTTP ${HTTP_CODE} when enabling immutable tags on ${NAMESPACE}/${REPOSITORY}: ${MSG:-no message}. The token's user needs admin rights on the repository, and the plan must support immutable tags." >&2
+            exit 1
+          fi
+
+          # Confirm the setting actually took effect.
+          if ! jq -e '.immutable_tags_settings.enabled == true' "${RESP_FILE}" >/dev/null; then
+            echo "::error::Docker Hub accepted the request but immutable_tags_settings.enabled is not true for ${NAMESPACE}/${REPOSITORY}." >&2
+            exit 1
+          fi
+          echo "Immutable tags enabled on ${NAMESPACE}/${REPOSITORY} (rules: $(jq -c '.immutable_tags_settings.rules' "${RESP_FILE}"))"
+
       - name: Set repository variable
         if: ${{ inputs.set-repo-variable }}
         env:
@@ -362,6 +417,7 @@ jobs:
           RUN_URL: ${{ steps.build-meta.outputs.run_url }}
           TRIVY_OUTCOME: ${{ steps.trivy-scan.outcome }}
           PUSH_OUTCOME: ${{ steps.push-image.outcome }}
+          IMMUTABLE_OUTCOME: ${{ steps.immutable-tags.outcome }}
         run: |
           {
             echo "## Container Build Report"
@@ -390,6 +446,7 @@ jobs:
             echo "| **Build Date** | \`${BUILD_DATE_ISO}\` |"
             echo "| **Workflow Run** | ${RUN_URL} |"
             echo "| **Pushed** | ${PUSH_OUTCOME:-skipped} |"
+            echo "| **Immutable tags** | ${IMMUTABLE_OUTCOME:-skipped} |"
             if [ "$PUSH_OUTCOME" = "success" ]; then
               echo ""
               echo "### Inspect Provenance & SBOM"
