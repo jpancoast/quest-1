@@ -1,0 +1,273 @@
+# NOTE: In a production environment it is recommended to use something like
+# StepSecurity's Harden-Runner (step-security/harden-runner) and their
+# secure workflows to monitor and restrict runner network egress and to
+# harden the CI/CD pipeline.
+###############################
+#Github shared Actions to build and push container images to Docker Hub
+###############################
+name: K1-github-action-workflows-shared-container-build
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        required: true
+        type: string
+      dockerfile-root:
+        required: false
+        type: string
+        default: "./"
+        description: "Directory containing the Dockerfile (relative to repo root)."
+      dockerfile-name:
+        required: false
+        type: string
+        default: "Dockerfile"
+        description: "Filename of the Dockerfile within dockerfile-root. Override for repos that keep several suffixed Dockerfiles side by side (e.g. Dockerfile.azure.etl)."
+      build-context:
+        required: false
+        type: string
+        default: "."
+        description: "Docker build context directory (relative to repo root). Independent of dockerfile-root, so a Dockerfile in a subdirectory can still build from the repo root."
+      trivy-exit-code:
+        required: false
+        type: string
+        default: "0"
+        description: "Exit code Trivy returns when vulnerabilities are found. '0' = report only (non-blocking). '1' = fail the build on CRITICAL/HIGH findings."
+      build-args:
+        required: false
+        type: string
+        default: ""
+        description: "Newline-separated list of ARG=VALUE pairs passed to the Docker build (e.g. MY_VAR=foo). Values appear in image history — do not use for secrets."
+
+jobs:
+  ####################################
+  #Builds Docker Image and pushes to Docker Hub
+  ####################################
+  build-image-and-push-to-dockerhub:
+    runs-on: ubuntu-latest
+
+    outputs:
+      date: ${{ steps.build-meta.outputs.date }}
+      sha: ${{ steps.build-meta.outputs.sha }}
+      tag: ${{ steps.build-meta.outputs.tag }}
+
+    permissions:
+      contents: read
+
+    steps:
+      # checkout the repo
+      - name: "Checkout project repo"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set build metadata
+        id: build-meta
+        env:
+          DOCKERFILE_ROOT: ${{ inputs.dockerfile-root }}
+          DOCKERFILE_NAME: ${{ inputs.dockerfile-name }}
+          SERVICE_NAME: ${{ inputs.service-name }}
+          DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || vars.DOCKERHUB_USERNAME }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_DATE="$(date +%s)"
+          IMAGE_TAG="${GITHUB_SHA}"
+
+          # Determine Dockerfile path
+          ROOT="${DOCKERFILE_ROOT%/}"
+          [ -z "$ROOT" ] && ROOT="."
+          NAME="${DOCKERFILE_NAME}"
+          [ -z "$NAME" ] && NAME="Dockerfile"
+          DOCKERFILE="${ROOT}/${NAME}"
+
+          if [ ! -f "${DOCKERFILE}" ]; then
+            echo "::error::Dockerfile not found at ${DOCKERFILE}. Check the dockerfile-root and dockerfile-name inputs." >&2
+            exit 1
+          fi
+
+          if [ -z "${DOCKERHUB_NAMESPACE}" ]; then
+            echo "::error::Neither the DOCKERHUB_NAMESPACE nor the DOCKERHUB_USERNAME variable is set, so the Docker Hub image name cannot be built." >&2
+            exit 1
+          fi
+
+          TAG="${DOCKERHUB_NAMESPACE}/${SERVICE_NAME}:${IMAGE_TAG}"
+
+          # Base image: the first FROM line of the Dockerfile.
+          BASE_IMAGE=$(grep -m1 -E '^[[:space:]]*FROM[[:space:]]' "${DOCKERFILE}" | awk '{print $2}')
+
+          # Derive the calling workflow's path within its repo from GITHUB_WORKFLOW_REF
+          # (format: <owner>/<repo>/<path>@<ref>)
+          WORKFLOW_PATH="${GITHUB_WORKFLOW_REF#${GITHUB_REPOSITORY}/}"
+          WORKFLOW_PATH="${WORKFLOW_PATH%@*}"
+
+          REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          RUN_URL="${REPO_URL}/actions/runs/${GITHUB_RUN_ID}"
+          BUILD_DATE_ISO="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "base_image=${BASE_IMAGE}" >> $GITHUB_OUTPUT
+          echo "sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
+          echo "date=${BUILD_DATE}" >> $GITHUB_OUTPUT
+          echo "build_date=${BUILD_DATE_ISO}" >> $GITHUB_OUTPUT
+          echo "dockerfile=${DOCKERFILE}" >> $GITHUB_OUTPUT
+          echo "workflow_path=${WORKFLOW_PATH}" >> $GITHUB_OUTPUT
+          echo "repo_url=${REPO_URL}" >> $GITHUB_OUTPUT
+          echo "run_url=${RUN_URL}" >> $GITHUB_OUTPUT
+
+      # Used both to pull base images and to push the built image.
+      - name: Login to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Login to Docker Hardened Images (dhi.io)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Build into the local Docker daemon first and scan BEFORE anything is
+      # pushed, so trivy-exit-code: 1 actually keeps a vulnerable image out of
+      # the registry. Attestations (provenance/SBOM) cannot be loaded into the
+      # local daemon, so they are added by the push build below.
+      - name: Build Docker image (local, for scanning)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.build-context }}
+          file: ${{ steps.build-meta.outputs.dockerfile }}
+          load: true
+          push: false
+          tags: ${{ steps.build-meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            ${{ inputs.build-args }}
+          provenance: false
+          sbom: false
+          platforms: linux/amd64
+
+      - name: Install Trivy (pinned)
+        shell: bash
+        env:
+          TRIVY_VERSION: "0.72.0"
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) arch=64bit; sha256=bbb64b9695866ce4a7a8f5c9592002c5961cab378577fa3f8a040df362b9b2ea ;;
+            aarch64|arm64) arch=ARM64; sha256=2ca2c023109c2db6b2b77366b6717291452d4531167377d95c79547f0c8e3467 ;;
+            *) echo "::error::Unsupported runner architecture: $(uname -m)"; exit 1 ;;
+          esac
+          tarball="trivy_${TRIVY_VERSION}_Linux-${arch}.tar.gz"
+          bin_dir="${RUNNER_TEMP}/trivy-bin"
+          mkdir -p "$bin_dir"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/${tarball}" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${tarball}"
+          echo "${sha256}  ${RUNNER_TEMP}/${tarball}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "$bin_dir" trivy
+          rm -f "${RUNNER_TEMP}/${tarball}"
+          echo "$bin_dir" >> "$GITHUB_PATH"
+          "${bin_dir}/trivy" --version
+
+      - name: Run Trivy vulnerability scan
+        id: trivy-scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          image-ref: ${{ steps.build-meta.outputs.tag }}
+          format: "table"
+          output: "trivy-results.txt"
+          severity: "CRITICAL,HIGH"
+          exit-code: ${{ inputs.trivy-exit-code }}
+          ignore-unfixed: false
+          version: v0.72.0
+
+      # Only reached when the scan step succeeded. Layers come from the cache
+      # populated by the local build above, so this is mostly a push.
+      - name: Push Docker image
+        id: push-image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.build-context }}
+          file: ${{ steps.build-meta.outputs.dockerfile }}
+          push: true
+          tags: ${{ steps.build-meta.outputs.tag }}
+          cache-from: type=gha
+          build-args: |
+            ${{ inputs.build-args }}
+          labels: |
+            IMAGE_TAG=${{ steps.build-meta.outputs.tag }}
+            BUILD_DATE=${{ steps.build-meta.outputs.build_date }}
+            BASE_IMAGE=${{ steps.build-meta.outputs.base_image }}
+            REPO_URL=${{ steps.build-meta.outputs.repo_url }}
+            WORKFLOW=${{ steps.build-meta.outputs.workflow_path }}
+            DOCKERFILE=${{ steps.build-meta.outputs.dockerfile }}
+            RUN_URL=${{ steps.build-meta.outputs.run_url }}
+          provenance: mode=max
+          sbom: generator=docker/buildkit-syft-scanner:latest@sha256:79e7b013cbec16bbb436f312819a49a4a57752b2270c1a9332ae1a10fcc82a68
+          platforms: linux/amd64
+
+      # always(): still publish the report when the Trivy gate fails the job,
+      # which is exactly when the findings matter most.
+      - name: Build Report
+        if: ${{ always() }}
+        env:
+          IMAGE: ${{ steps.build-meta.outputs.tag }}
+          SERVICE_NAME: ${{ inputs.service-name }}
+          COMMIT_SHA: ${{ github.sha }}
+          BUILD_DATE_ISO: ${{ steps.build-meta.outputs.build_date }}
+          RUN_URL: ${{ steps.build-meta.outputs.run_url }}
+          TRIVY_OUTCOME: ${{ steps.trivy-scan.outcome }}
+          PUSH_OUTCOME: ${{ steps.push-image.outcome }}
+        run: |
+          {
+            echo "## Container Build Report"
+            echo ""
+            echo "> **Image:** \`${IMAGE}\`"
+            echo ""
+            echo "### Trivy Scan (CRITICAL & HIGH)"
+            echo ""
+            if [ -f trivy-results.txt ] && [ -s trivy-results.txt ]; then
+              echo '```'
+              cat trivy-results.txt
+              echo '```'
+            elif [ "$TRIVY_OUTCOME" = "success" ]; then
+              echo "_No CRITICAL or HIGH vulnerabilities found._"
+            else
+              echo "_Scan did not complete (outcome: ${TRIVY_OUTCOME:-unknown}); no results to show._"
+            fi
+            echo ""
+            echo "### Build Metadata"
+            echo ""
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+            echo "| **Service** | \`${SERVICE_NAME}\` |"
+            echo "| **SHA** | \`${COMMIT_SHA}\` |"
+            echo "| **Image** | \`${IMAGE}\` |"
+            echo "| **Build Date** | \`${BUILD_DATE_ISO}\` |"
+            echo "| **Workflow Run** | ${RUN_URL} |"
+            echo "| **Pushed** | ${PUSH_OUTCOME:-skipped} |"
+            if [ "$PUSH_OUTCOME" = "success" ]; then
+              echo ""
+              echo "### Inspect Provenance & SBOM"
+              echo ""
+              echo "Authenticate to Docker Hub first (needed if the repository is private):"
+              echo '```bash'
+              echo "docker login"
+              echo '```'
+              echo ""
+              echo "**Provenance (SLSA mode=max):**"
+              echo '```bash'
+              echo "docker buildx imagetools inspect \"${IMAGE}\" --format '{{json .Provenance}}' | jq ."
+              echo '```'
+              echo ""
+              echo "**SBOM (SPDX):**"
+              echo '```bash'
+              echo "docker buildx imagetools inspect \"${IMAGE}\" --format '{{json .SBOM}}' | jq ."
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

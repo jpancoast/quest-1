@@ -1,0 +1,30 @@
+# Calls the reusable container-build.yaml when app/Dockerfile is added or
+# changed by a push to master.
+#
+# container-build.yaml itself only declares `on: workflow_call`, so GitHub never
+# runs it on its own for a push, PR or schedule. It only runs when a workflow
+# like this one calls it. The `paths:` filter below is what keeps THIS workflow
+# from firing on pushes that don't touch app/Dockerfile.
+name: build-app-images
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "app/Dockerfile"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # A called workflow can't be granted more than the caller has.
+    permissions:
+      contents: read
+    uses: ./.github/workflows/container-build.yaml
+    with:
+      service-name: app
+      dockerfile-root: app
+      dockerfile-name: Dockerfile
+      build-context: app
+    secrets: inherit
