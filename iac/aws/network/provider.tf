@@ -1,6 +1,14 @@
 provider "aws" {
   region  = var.region
   profile = "compnor"
+
+  default_tags {
+    tags = {
+      Terraform = "true"
+      Repo      = "git@github.com:jpancoast/quest-1.git"
+      Path      = "iac/aws/network"
+    }
+  }
 }
 
 terraform {
