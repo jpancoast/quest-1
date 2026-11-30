@@ -1,11 +1,4 @@
 
-#
-#   Use the already existing cert for jpancoast.dev
-#   Create ECS task
-#   Create TG
-#   create the ALB & listeners, using the module.  set Target_group_arn in the alb module call
-#
-
 resource "aws_lb_target_group" "quest_tg" {
   name        = "quest-tg"
   port        = 3000
@@ -40,6 +33,13 @@ resource "aws_ecs_task_definition" "quest_app" {
       {
         name  = "quest-app"
         image = local.container_address
+
+        environment = [
+          {
+            "name" : "SECRET_WORD"
+            "value" : "DURING"
+          }
+        ]
 
         portMappings = [
           {

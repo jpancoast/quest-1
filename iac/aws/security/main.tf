@@ -5,8 +5,6 @@
 #   2. Service SG that only accepts from the ALB SG
 #
 
-#  "cidr_block" = "10.0.0.0/16"
-
 resource "aws_security_group" "quest_alb" {
   name        = "quest-alb"
   description = "Allow incoming from 0.0.0.0/0 to 80 & 443.  Allow egress only to the VPC CIDR"
