@@ -32,7 +32,8 @@ One of the reasons I do this is to help minimize the chance of impacting critica
 
 # Stage Proof
 
-`/`: ![/](PROOF/quest.jpancoast.dev.png)
+Path: `/`: 
+![/](PROOF/quest.jpancoast.dev.png)
 
 ![/aws](PROOF/quest.jpancoast.dev:aws.png)
 
