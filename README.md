@@ -20,9 +20,11 @@ I have been working on a github action workflow for another project that scans t
 
 
 ## The Terraform 
-I like to break my terraform into logical chunks.  I created 3 sets, all run & applied locally.  `network` creates the VPC & subnets.  `security` creates the necessary security groups.  `service` creates the ECS cluster, task, ALB, etc.  
+I like to break my terraform into logical chunks.  I created 3 sets, all run & applied locally.  `network` creates the VPC & subnets.  `security` creates the necessary security groups.  `service` creates the ECS cluster, task, ALB, etc.
 
 One of the reasons I do this is to help minimize the chance of impacting critical resources accidentally.  Once the network is created that terraform will rarely have to be run again, while the service Terraform may have to be run multiple times a week.  Don't run unnecessary terraform when you can avoid it.
+
+To speed things up I used a few of the community modules.
 
 ## NOTES:
 * With the exception of the github workflow, everything for AWS was coded the old fashioned way (no AI)
