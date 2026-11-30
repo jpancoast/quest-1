@@ -10,8 +10,10 @@ name: build-app-images
 on:
   push:
     branches: [main]
-#    paths:
-#      - "app/Dockerfile"
+    paths:
+      - "app/Dockerfile"
+      - "app/src/*"
+      - "app/bin/*"
 
 permissions:
   contents: read

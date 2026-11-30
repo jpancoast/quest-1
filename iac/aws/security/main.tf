@@ -11,6 +11,10 @@ resource "aws_security_group" "quest_alb" {
   name        = "quest-alb"
   description = "Allow incoming from 0.0.0.0/0 to 80 & 443.  Allow egress only to the VPC CIDR"
   vpc_id      = data.aws_vpc.quest.id
+
+  tags = {
+    Name : "quest-alb"
+  }
 }
 
 resource "aws_security_group_rule" "quest_alb_ingress_http" {
@@ -44,6 +48,10 @@ resource "aws_security_group" "quest_service" {
   name        = "quest-service"
   description = "Allow incoming from ALB, egress to 0.0.0.0/0"
   vpc_id      = data.aws_vpc.quest.id
+
+  tags = {
+    Name : "quest-service"
+  }
 }
 
 resource "aws_security_group_rule" "quest_service_ingress" {

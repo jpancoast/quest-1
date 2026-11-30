@@ -22,6 +22,7 @@ variable "single_nat_gateway" {
 variable "one_nat_gateway_per_az" {
   type = bool
 
+  # This validation was built by Claude.
   validation {
     condition     = !(var.single_nat_gateway && var.one_nat_gateway_per_az)
     error_message = "single_nat_gateway and one_nat_gateway_per_az cannot both be true."
