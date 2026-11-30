@@ -32,7 +32,7 @@ One of the reasons I do this is to help minimize the chance of impacting critica
 
 # Stage Proof
 
-URL: [/](https://quest.jpancoast.dev/): 
+URL: [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/): 
 ![/](PROOF/quest.jpancoast.dev.png)
 
 ![/aws](PROOF/quest.jpancoast.dev:aws.png)
