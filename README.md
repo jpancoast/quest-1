@@ -1,6 +1,5 @@
 
 # The main task
-* SECRET_WORD = DURING
 * Quest Version: 1.3.0
 
 ## The chosen solution

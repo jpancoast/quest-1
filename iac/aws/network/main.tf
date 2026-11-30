@@ -17,9 +17,4 @@ module "vpc" {
   public_subnets  = local.public_subnet_cidrs
 
   enable_nat_gateway = var.enable_nat_gateway
-
-  tags = {
-    Terraform   = "true"
-    Environment = "rearc-quest"
-  }
 }
