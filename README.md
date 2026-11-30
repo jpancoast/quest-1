@@ -7,6 +7,7 @@
 * AWS.  It's what I know the best
 * ECS cluster & task.  I wanted to learn more about ECS.  Depending on amount of traffic Lambda may be a better solution.
 * OpenTofu instead of terraform (following text will still refer to "the terraform", I just used the tofu cli instead of terraform cli)
+* URL: `http(s)://quest.jpancoast.dev/`
 
 ## Other possible solutions:
 * Running the container as a Lambda or cloud provider equivalent in Azure or GCP.
@@ -20,7 +21,7 @@ I have been working on a github action workflow for another project that scans t
 
 
 ## The Terraform 
-I like to break my terraform out into logical chunks.  I created 3 sets, all run & applied locally.  `network` creates the VPC & subnets.  `security` creates the necessary security groups.  `service` creates the ECS cluster, task, ALB, etc.  
+I like to break my terraform into logical chunks.  I created 3 sets, all run & applied locally.  `network` creates the VPC & subnets.  `security` creates the necessary security groups.  `service` creates the ECS cluster, task, ALB, etc.  
 
 One of the reasons I do this is to help minimize the chance of impacting critical resources accidentally.  Once the network is created that terraform will rarely have to be run again, while the service Terraform may have to be run multiple times a week.  Don't run unnecessary terraform when you can avoid it.
 
@@ -31,7 +32,7 @@ One of the reasons I do this is to help minimize the chance of impacting critica
 
 # Stage Proof
 
-![/](PROOF/quest.jpancoast.dev.png)
+`/`: ![/](PROOF/quest.jpancoast.dev.png)
 
 ![/aws](PROOF/quest.jpancoast.dev:aws.png)
 
