@@ -32,19 +32,25 @@ One of the reasons I do this is to help minimize the chance of impacting critica
 
 # Stage Proof
 
-URL: [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/): 
+[https://quest.jpancoast.dev/](https://quest.jpancoast.dev/): 
 ![/](PROOF/quest.jpancoast.dev.png)
 
+[https://quest.jpancoast.dev/aws](https://quest.jpancoast.dev/aws):
 ![/aws](PROOF/quest.jpancoast.dev:aws.png)
 
+[https://quest.jpancoast.dev/docker](https://quest.jpancoast.dev/docker):
 ![/docker](PROOF/quest.jpancoast.dev:docker.png)
 
+[https://quest.jpancoast.dev/loadbalanced](https://quest.jpancoast.dev/loadbalanced):
 ![/loadbalanced](PROOF/quest.jpancoast.dev:loadbalanced.png)
 
+[https://quest.jpancoast.dev/tls](https://quest.jpancoast.dev/tls):
 ![/tls](PROOF/quest.jpancoast.dev:tls.png)
 
+[https://quest.jpancoast.dev/secret_word](https://quest.jpancoast.dev/secret_word):
 ![/secret_word](PROOF/quest.jpancoast.dev:secret_word.png)
 
+`tests/test_urls.sh output`:
 ![tests/test_urls.sh output](PROOF/quest.jpancoast.dev.test.shell.script.png)
 
 # The Experiments
