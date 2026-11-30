@@ -60,7 +60,7 @@ One of the reasons I do this is to help minimize the chance of impacting critica
     * All prompts used are saved in that directory and Claude generated the README.md
 
 * [Use Claude to convert the AWS terraform to GCP](iac/gcp/)
-    * This is incomplete.  I had it write the network terraform for GCP but haven't had a chance to test it yet.
+    * This is incomplete.  I had it write the network terraform for GCP but haven't had a chance to test it yet.  I may work on this more as time becomes available, along with an Azure solution.  I really wanted to see what type of code Claude would generate.
 
 # Given more time, I would improve (no particular order):
 * Configure a WAF for the ALB
