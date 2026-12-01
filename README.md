@@ -4,6 +4,9 @@
 * Solution URL: [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/) (rest of the links are below, to each endpoint)
 * GitHub Repository: https://github.com/jpancoast/quest-1
 
+## The Requirements
+* Implement the quest in at least one cloud provider.
+
 ## The chosen solution
 * Using GitHub Actions to build the container and push it to Docker Hub.  I was working on the shared workflow for another personal learning project and used it here.
 * AWS.  It's what I know the best, and I already had a cert issued for the `jpancoast.dev` domain configured in us-east-1 of my AWS account.
@@ -112,3 +115,4 @@ To speed things up I used a few of the community modules.
 * Figure out how garble works.
 * DNS for the endpoint would be controlled by Terraform.
 * I'm currently using the dev version of the hardened node image, I'd switch that to the non-dev version of the image.
+* For a client this document would have similar information but be much more formal (no mentions of "I wanted" or "me", etc.)
