@@ -59,13 +59,6 @@ One of the reasons I do this is to help minimize the chance of impacting critica
 
 To speed things up I used a few of the community modules.
 
-## NOTES:
-* This is not as formal as I would be when presenting to a client.  "I wanted to learn more about ECS" isn't a good reason to give a client for picking a certain solution, but I wanted to provide a bit of info to the evaluators so you can get a sense of me.
-* With the exception of the GitHub workflow, everything for AWS was coded the old-fashioned way (no AI).  The experiments used Claude.
-* There is a script in the `tests` subdirectory, `test_urls.sh`, which runs curl against all of the URLs.
-* I will continue to host [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/) until no longer needed.
-* I wasn't completely successful but I did try to keep the company name out of the code to prevent people from finding my repo in a search (hence the repo name of `quest-1`).
-
 # Stage Proof
 
 [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/):
@@ -88,6 +81,13 @@ To speed things up I used a few of the community modules.
 
 `tests/test_urls.sh` output:
 ![tests/test_urls.sh output](PROOF/quest.jpancoast.dev.test.shell.script.png)
+
+## NOTES:
+* This is not as formal as I would be when presenting to a client.  "I wanted to learn more about ECS" isn't a good reason to give a client for picking a certain solution, but I wanted to provide a bit of info to the evaluators so you can get a sense of me.
+* With the exception of the GitHub workflow, everything for AWS was coded the old-fashioned way (no AI).  The experiments used Claude.
+* There is a script in the `tests` subdirectory, `test_urls.sh`, which runs curl against all of the URLs.
+* I will continue to host [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/) until no longer needed.
+* I wasn't completely successful but I did try to keep the company name out of the code to prevent people from finding my repo in a search (hence the repo name of `quest-1`).
 
 # Experiments
 * [Use Claude to decompile the 001 binary](decompile-attempt)
