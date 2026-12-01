@@ -59,9 +59,10 @@ One of the reasons I do this is to help minimize the chance of impacting critica
 To speed things up I used a few of the community modules.
 
 ## NOTES:
+* This is not as formal as I would be when presenting to a client.  "I wanted to learn more about ECS" isn't a good reason to give a client for picking a certain solution, but I wanted to provide a bit of info to Rearc so you can get a sense of me.
 * With the exception of the github workflow, everything for AWS was coded the old fashioned way (no AI)
 * There is a script in the `tests` subdirectory, `test_urls.sh` which runs curl against all of the URL's
-* I will continue to host `quest.jpancoast.dev` until no longer needed.
+* I will continue to host [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/) until no longer needed.
 
 # Stage Proof
 
