@@ -19,11 +19,37 @@
     * Relatively speaking this is a complicated solution and for something so simple it's just not worth the effort.
 
 ## Git Structure
-I moved all the app related code into an `app/` subdirectory to make the repo cleaner.
+I moved all the app related code into an `app/` subdirectory to make the repo cleaner:
+```
+tree
+.
+├── app
+│   ├── <The original app code and some scripts to test the build, along with the Dockerfile>
+├── CLAUDE.md
+├── decompile-attempt
+│   ├── <run the container and fake it to think it's running in AWS>
+├── iac
+│   ├── aws
+│   │   ├── network
+│   │   │   ├── <terraform to create VPC & subnets>
+│   │   ├── security
+│   │   │   ├── <terraform to create security grouops>
+│   │   └── service
+│   │       ├── <terraform to create ECS cluster, ALB, and deploy the container>
+│   └── gcp
+│       ├── network
+│       │   ├── <Network TF for GCP, yet to be tested>
+│       └── PROJECT.md
+├── PROOF
+│   ├── <Images of Proof of completion>
+├── QUEST-README.md
+├── README.md
+└── tests
+    └── test_urls.sh
+```
 
 ## Github Workflow
 I have been working on a github action workflow for another project that scans the container for vulnerabilities before pushing to the repository and also provides a [build report](https://github.com/jpancoast/quest-1/actions/runs/46308231640/attempts/1#summary-141488422500) and I decided to use it here.
-
 
 ## The Terraform 
 I like to break my terraform into logical chunks.  I created 3 sets, all run & applied locally.  `network` creates the VPC & subnets.  `security` creates the necessary security groups.  `service` creates the ECS cluster, task, ALB, etc.
