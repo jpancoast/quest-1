@@ -10,6 +10,7 @@
 * Created a new VPC solely for this quest.  It doesn't cost me anything and keeps this quest somewhat separated from the other stuff I have running in my AWS account.
 * ECS cluster & task.  I wanted to learn more about ECS.  Depending on the amount of traffic and / or DR requirements Lambda may be a better, and possibly cheaper, solution.
 * OpenTofu instead of Terraform (the following text will still refer to "the Terraform", I just used the tofu CLI instead of the Terraform CLI).
+* Using a hardened image as the base node image (dhi.io/node:26-alpine-dev)
 
 ## Other possible solutions:
 * Running the container as a Lambda or cloud provider equivalent in Azure or GCP.
@@ -110,3 +111,4 @@ To speed things up I used a few of the community modules.
 * Create a specific health check endpoint; right now it just uses `/docker` and expects a 200.
 * Figure out how garble works.
 * DNS for the endpoint would be controlled by Terraform.
+* I'm currently using the dev version of the hardened node image, I'd switch that to the non-dev version of the image.
