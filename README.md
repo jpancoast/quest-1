@@ -87,7 +87,7 @@ To speed things up I used a few of the community modules.
 `tests/test_urls.sh output`:
 ![tests/test_urls.sh output](PROOF/quest.jpancoast.dev.test.shell.script.png)
 
-# The Experiments
+# Experiments
 * [Use Claude to decompile the 001 binary](decompile-attempt)
     * Claude was unable to de-compile the binary or read it in any way to get the secret word because garble was used to obfuscate the binary.  However it did devise a way to trick the container running in a local docker to think it was running in aws, details in [the README](./decompile-attempt/README.md)
     * `cd de-compile-attempt/` & run `./run_fake_aws.sh`
@@ -106,3 +106,4 @@ To speed things up I used a few of the community modules.
 * When a new container is built it automatically gets deployed.  I would evaluate another CI / CD tool to do the actual container deployment.  Terraform is not the best solution for deploying containers or maintaining services
 * Add logging, metrics, & alerting
 * Create a specific health check endpoint, right now it just uses `/docker` and expects a 200
+* Figure out how garble works.
