@@ -5,7 +5,7 @@
 * Github Repository: https://github.com/jpancoast/quest-1
 
 ## The chosen solution
-* Using github actions to build the container and push it to docker hub.  I was working on the shared workflow for another personal learing project and used it here
+* Using github actions to build the container and push it to docker hub.  I was working on the shared workflow for another personal learning project and used it here
 * AWS.  It's what I know the best, and I already had a cert issued for the `jpancoast.dev` domain configured in us-east-1 of my AWS account
 * Created a new VPC solely for this quest.  It doesn't cost me anything and keeps this quest somewhat separated from the other stuff I have running in my AWS account()
 * ECS cluster & task.  I wanted to learn more about ECS.  Depending on amount of traffic and / or DR requirements Lambda may be a better, and possibly cheaper, solution.
@@ -34,7 +34,7 @@ tree
 │   │   ├── network
 │   │   │   ├── <terraform to create VPC & subnets>
 │   │   ├── security
-│   │   │   ├── <terraform to create security grouops>
+│   │   │   ├── <terraform to create security groups>
 │   │   └── service
 │   │       ├── <terraform to create ECS cluster, ALB, and deploy the container>
 │   └── gcp
