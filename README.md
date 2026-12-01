@@ -1,11 +1,11 @@
 
 # The main task
 * Quest Version: 1.3.0
-* URL: [http(s)://quest.jpancoast.dev/](http(s)://quest.jpancoast.dev/) (rest of the links are below, to each endpoint)
+* URL: [https://quest.jpancoast.dev/](https://quest.jpancoast.dev/) (rest of the links are below, to each endpoint)
 
 ## The chosen solution
 * Using github actions to build the container and push it to docker hub.  I was working on the shared workflow for another personal learing project and used it here
-* AWS.  It's what I know the best
+* AWS.  It's what I know the best, and I already had a cert issued for the `jpancoast.dev` domain configured in us-east-1 of my AWS account
 * Created a new VPC solely for this quest.  It doesn't cost me anything and keeps this quest somewhat separated from the other stuff I have running in my AWS account()
 * ECS cluster & task.  I wanted to learn more about ECS.  Depending on amount of traffic and / or DR requirements Lambda may be a better, and possibly cheaper, solution.
 * OpenTofu instead of terraform (following text will still refer to "the terraform", I just used the tofu cli instead of terraform cli)
