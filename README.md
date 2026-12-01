@@ -109,3 +109,4 @@ To speed things up I used a few of the community modules.
 * Add logging, metrics, & alerting
 * Create a specific health check endpoint, right now it just uses `/docker` and expects a 200
 * Figure out how garble works.
+* DNS for the endpoint would be controlled by Terraform
